@@ -134,6 +134,25 @@ contract SidenotesWalletTest is SidenotesTest {
         bytes memory sig = _sign(p);
         vm.etch(alice, address(new DigestWallet()).code);
         _reject(p, sig, Sidenotes.InvalidSignature.selector);
+        // Matching the length of a delegation without its prefix is insufficient.
+        vm.etch(alice, new bytes(23));
+        _reject(p, sig, Sidenotes.InvalidSignature.selector);
+    }
+
+    function testDelegatedEOACanAlsoUseERC1271() public {
+        Post memory p = _sample();
+        bytes memory signedBeforeDelegation = _sign(p);
+        vm.etch(alice, abi.encodePacked(hex"ef0100", address(new DigestWallet())));
+        _relay(p, signedBeforeDelegation);
+
+        p.nonce = 1;
+        _walletPost(DigestWallet(alice), p, hex"1234", 100);
+
+        // A 65-byte proof from a different key still goes to the wallet for approval.
+        p.nonce = 2;
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(BOB_KEY, _digest(p));
+        _walletPost(DigestWallet(alice), p, abi.encodePacked(r, s, v), 100);
+        _assertAuthor(alice, 3, 100);
     }
 
     function testWritingValidatorFailsInStaticContext() public {

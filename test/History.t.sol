@@ -4,6 +4,26 @@ pragma solidity 0.8.26;
 import {SidenotesTest} from "./SidenotesTest.sol";
 
 contract SidenotesHistoryTest is SidenotesTest {
+    function testBlockZeroSimulationSharesTheEmptyIndexSentinel() public {
+        Post memory p = Post(alice, "a", "t", 0, 0, 0, DEADLINE);
+        vm.roll(0);
+        _direct(p);
+        _assertTarget(p.topic, 0, 0, 1);
+        _assertAuthor(alice, 1, 0);
+        require(notes.lastGlobal() == 0);
+
+        // Block zero is indistinguishable from no predecessor in all three indexes.
+        vm.roll(5);
+        p.text = "b";
+        p.nonce = 1;
+        vm.recordLogs();
+        _direct(p);
+        _assertNote(p, 0, 0, 0);
+        _assertTarget(p.topic, 5, 5, 2);
+        _assertAuthor(alice, 2, 5);
+        require(notes.lastGlobal() == 5);
+    }
+
     function testSameBlockAndDistinctPredecessors() public {
         Post memory a = _sample();
         a.kind = 1;

@@ -47,7 +47,9 @@ targetHash = keccak256(bytes(target))
 
 Each target and author occupies one storage slot. A third index uses one global slot. Missing entries read as zero. The contract checks the block number before narrowing and reverts on counter overflow. All kinds update all three last blocks. Likes and hides leave the kind 0 count unchanged.
 
-To read backwards, start at the relevant last block. Fetch **all** matching `Note` logs from this contract in that block, filtering by indexed author or target hash as appropriate. Process them in descending log order. Follow the **earliest** matching log's `prevBlock`, `prevAuthorBlock` or `prevGlobalBlock` for the chosen index. Stop at zero. Each pointer holds the corresponding last block just before that post, so later logs in the same block can point to the current block.
+To read backwards, start at the relevant last block. Fetch **all** matching `Note` logs of every kind from this contract in that block, filtering by indexed author or target hash as appropriate. Process them in descending log-index order. Follow the **earliest** matching log's `prevBlock`, `prevAuthorBlock` or `prevGlobalBlock` for the chosen index. Stop at zero. Each pointer holds the corresponding last block just before that post, so later logs in the same block can point to the current block.
+
+**Genesis simulations.** Start posting at block 1 or later. Zero marks both an unseen target and the end of each history. If a simulation posts at block 0, the next post to that target at a positive height overwrites `first`. A backward walk also misses block 0 because all three pointers use zero for a missing predecessor. This contract can only receive mainnet posts at positive heights.
 
 ## Signing a sponsored post
 
@@ -69,7 +71,8 @@ digest = keccak256(abi.encodePacked(hex"1901", domain, message))
 ```
 
 - Accounts without code sign the digest directly. Supply 65 bytes in `r || s || v` order, with low `s` and `v` equal to 27 or 28. Do not apply a personal-message prefix.
-- For accounts with code, the contract passes the entire signature, of any length, to [ERC-1271](https://eips.ethereum.org/EIPS/eip-1271) `isValidSignature(bytes32,bytes)` by `STATICCALL`. Success requires an ABI word containing `bytes4(0x1626ba7e)` padded on the right with zeros. Wallet denial is final.
+- An EIP-7702 delegated account (exactly 23 bytes of code, `0xef0100` followed by a 20-byte delegate address) can still sign with its own key using the same rules. Sidenotes accepts a valid key signature without consulting the delegate. Otherwise it tries ERC-1271 on the author account.
+- All other accounts with code use [ERC-1271](https://eips.ethereum.org/EIPS/eip-1271) exclusively. Sidenotes passes the entire signature, of any length, to `isValidSignature(bytes32,bytes)` by `STATICCALL`. Success requires an ABI word containing `bytes4(0x1626ba7e)` padded on the right with zeros. Wallet denial is final on this path.
 - Submit the signed fields and signature to `postWithSig`. The contract supplies the current nonce. The sponsor is unrestricted. A signature is timely through `block.timestamp == deadline`. Another post by that author changes the digest, so obtain a fresh signature if the nonce advances. A failed submission consumes no nonce.
 
 ## App conventions

@@ -104,7 +104,13 @@ contract Sidenotes {
     }
 
     function _isValidSignature(address writer, bytes32 digest, bytes calldata signature) private view returns (bool) {
-        if (writer.code.length != 0) {
+        uint256 codeLength = writer.code.length;
+        if (codeLength != 0) {
+            // EIP-7702 (0xef0100 || delegate) retains the author's key alongside ERC-1271.
+            if (codeLength == 23 && bytes3(writer.code) == 0xef0100 && _isValidECDSA(writer, digest, signature)) {
+                return true;
+            }
+
             bytes memory data = abi.encodeWithSelector(ERC1271_MAGIC, digest, signature);
             bool success;
             bytes32 result;
@@ -117,6 +123,10 @@ contract Sidenotes {
             return success && result == bytes32(ERC1271_MAGIC);
         }
 
+        return _isValidECDSA(writer, digest, signature);
+    }
+
+    function _isValidECDSA(address writer, bytes32 digest, bytes calldata signature) private pure returns (bool) {
         if (signature.length != 65) return false;
         bytes32 r = bytes32(signature[:32]);
         bytes32 s = bytes32(signature[32:64]);

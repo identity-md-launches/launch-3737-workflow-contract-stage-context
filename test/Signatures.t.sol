@@ -122,6 +122,16 @@ contract SidenotesSignatureTest is SidenotesTest {
     }
 
     function testRejectMalleableAndInvalidEOASignatures() public {
+        _checkEOASignatures();
+    }
+
+    function testDelegatedEOAWithoutERC1271() public {
+        // Use Sidenotes itself as a delegate with no isValidSignature function.
+        vm.etch(alice, abi.encodePacked(hex"ef0100", address(notes)));
+        _checkEOASignatures();
+    }
+
+    function _checkEOASignatures() private {
         Post memory p = _sample();
         bytes32 digest = _digest(p);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(ALICE_KEY, digest);
@@ -139,8 +149,12 @@ contract SidenotesSignatureTest is SidenotesTest {
         _invalid(p, abi.encodePacked(r, s, v, hex"00"));
         (uint8 otherV, bytes32 otherR, bytes32 otherS) = vm.sign(BOB_KEY, digest);
         _invalid(p, abi.encodePacked(otherR, otherS, otherV));
-        _relay(p, abi.encodePacked(r, s, v));
+        bytes memory valid = abi.encodePacked(r, s, v);
+        vm.recordLogs();
+        _relay(p, valid);
+        _assertNote(p, 0, 0, 0);
         _assertAuthor(alice, 1, 100);
+        _invalid(p, valid);
     }
 
     function testFuzzRelayedPostAndReplay(
