@@ -1,0 +1,10 @@
+{
+  "kind": "evm_contracts",
+  "contracts": [
+    {
+      "contract": "Sidenotes",
+      "constructorArgs": []
+    }
+  ],
+  "notes": "Sidenotes is an immutable, ownerless index of public notes stored in events, supporting direct and signed posts. Its implicit nonpayable constructor takes no arguments and requires no initialization or external deployment dependencies. Source: src/Sidenotes.sol. ABI: docs/abi/Sidenotes.json."
+}
