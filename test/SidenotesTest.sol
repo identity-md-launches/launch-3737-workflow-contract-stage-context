@@ -23,6 +23,9 @@ interface Vm {
     function expectRevert(bytes calldata data) external;
     function recordLogs() external;
     function getRecordedLogs() external returns (Log[] memory);
+    function snapshotState() external returns (uint256);
+    function revertToState(uint256 snapshotId) external returns (bool);
+    function revertToStateAndDelete(uint256 snapshotId) external returns (bool);
     function record() external;
     function accesses(address account) external returns (bytes32[] memory reads, bytes32[] memory writes);
     function load(address account, bytes32 slot) external view returns (bytes32);
@@ -50,6 +53,19 @@ abstract contract SidenotesTest {
         uint8 kind;
         uint256 nonce;
         uint256 deadline;
+    }
+
+    // The supplied WalletGas helper uses these three forge-std assertions.
+    function assertTrue(bool condition, string memory reason) internal pure {
+        require(condition, reason);
+    }
+
+    function assertEq(bytes32 left, bytes32 right, string memory reason) internal pure {
+        require(left == right, reason);
+    }
+
+    function assertEq(bytes memory left, bytes memory right, string memory reason) internal pure {
+        require(keccak256(left) == keccak256(right), reason);
     }
 
     function setUp() public {
